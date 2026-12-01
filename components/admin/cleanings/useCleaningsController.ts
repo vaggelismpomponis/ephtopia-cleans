@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import type { CleaningRecord, CleaningStatus } from '@/lib/types/cleanings';
+import type { CleaningCategory, CleaningRecord, CleaningStatus } from '@/lib/types/cleanings';
 import { updateCleaningStatus, deleteCleaning } from '@/app/actions/cleanings';
 import {
   subscribeCleaningsViewMode,
@@ -11,7 +11,10 @@ import {
   persistCleaningsViewMode,
 } from './cleaningsViewStorage';
 
-export function useCleaningsController(initialCleanings: CleaningRecord[]) {
+export function useCleaningsController(
+  initialCleanings: CleaningRecord[],
+  openImportOnMount = false
+) {
   const router = useRouter();
   const [cleanings, setCleanings] = useState<CleaningRecord[]>(initialCleanings);
 
@@ -33,6 +36,9 @@ export function useCleaningsController(initialCleanings: CleaningRecord[]) {
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
 
   const [isCleaningModalOpen, setIsCleaningModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(openImportOnMount);
+  const [droppedImportFile, setDroppedImportFile] = useState<File | null>(null);
+  const [importSuccessCount, setImportSuccessCount] = useState<number | null>(null);
   const [cleaningToEdit, setCleaningToEdit] = useState<CleaningRecord | null>(null);
   const [detailCleaning, setDetailCleaning] = useState<CleaningRecord | null>(null);
   const [printCleaning, setPrintCleaning] = useState<CleaningRecord | null>(null);
@@ -125,6 +131,12 @@ export function useCleaningsController(initialCleanings: CleaningRecord[]) {
     selectedDate: dateFilter === 'today' ? todayStr : dateFilter === 'tomorrow' ? tomorrowStr : customDate || todayStr,
     isCleaningModalOpen,
     setIsCleaningModalOpen,
+    isImportModalOpen,
+    setIsImportModalOpen,
+    droppedImportFile,
+    setDroppedImportFile,
+    importSuccessCount,
+    setImportSuccessCount,
     cleaningToEdit,
     setCleaningToEdit,
     detailCleaning,
@@ -143,6 +155,15 @@ export function useCleaningsController(initialCleanings: CleaningRecord[]) {
     resetFilters,
     onCleaningSaved: (saved: CleaningRecord) => {
       setCleanings((prev) => (prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...prev]));
+      router.refresh();
+    },
+    onCleaningsImported: (created: CleaningRecord[], currentCategory: CleaningCategory) => {
+      const matchingCategory = created.filter((c) => c.category === currentCategory);
+      if (matchingCategory.length > 0) {
+        setCleanings((prev) => [...matchingCategory, ...prev]);
+      }
+      setImportSuccessCount(created.length);
+      setTimeout(() => setImportSuccessCount(null), 6000);
       router.refresh();
     },
     onDeleted: (id: string) => {

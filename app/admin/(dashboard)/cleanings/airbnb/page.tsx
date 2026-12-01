@@ -8,8 +8,13 @@ export const metadata = {
   title: 'Καθαρισμοί Airbnb · Admin Ephtopia Cleans',
 };
 
-export default async function AdminAirbnbCleaningsPage() {
+export default async function AdminAirbnbCleaningsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ import?: string }>;
+}) {
   await requireAdmin();
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
 
   const [cleanings, clients] = await Promise.all([
     getCleanings('airbnb'),
@@ -21,6 +26,7 @@ export default async function AdminAirbnbCleaningsPage() {
       category="airbnb"
       initialCleanings={cleanings}
       clients={clients}
+      openImportOnMount={resolvedSearchParams?.import === '1'}
     />
   );
 }

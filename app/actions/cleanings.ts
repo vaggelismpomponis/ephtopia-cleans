@@ -14,6 +14,7 @@ import type {
   CleaningRecord,
   ActionResult,
 } from '@/lib/types/cleanings';
+import type { BatchCleaningImportItem } from '@/lib/types/cleaningImport';
 
 const STORE_PATH = path.join(process.cwd(), 'data', 'cleanings_store.json');
 
@@ -680,4 +681,182 @@ export async function getCleaningStats(): Promise<{
     totalUpcoming: all.filter((c) => c.scheduled_date >= todayStr && c.status !== 'completed' && c.status !== 'cancelled').length,
     completedToday: all.filter((c) => c.scheduled_date === todayStr && c.status === 'completed').length,
   };
+}
+
+export async function saveCleaningsBatch(
+  items: BatchCleaningImportItem[]
+): Promise<ActionResult<CleaningRecord[]>> {
+  await requireAdmin();
+
+  if (!items || items.length === 0) {
+    return { success: false, error: 'Δεν επιλέχθηκαν καθαρισμοί για καταχώρηση.' };
+  }
+
+  for (const item of items) {
+    if (!item.property_name?.trim()) {
+      return { success: false, error: 'Κάθε γραμμή πρέπει να έχει όνομα καταλύματος/δωματίου.' };
+    }
+    if (!item.scheduled_date?.trim()) {
+      return { success: false, error: `Λείπει ημερομηνία για το κατάλυμα "${item.property_name}".` };
+    }
+  }
+
+  const now = new Date().toISOString();
+
+  try {
+    const supabase = createAdminClient();
+    const createdPropMap = new Map<string, string>();
+    const payloads = [];
+
+    for (const item of items) {
+      let propertyId = item.property_id || null;
+      const address = item.address?.trim() || 'Διεύθυνση προς συμπλήρωση';
+
+      if (item.savePropertyToClient && item.client_id && !propertyId && item.address?.trim()) {
+        const key = `${item.client_id}::${item.property_name.trim().toLowerCase()}`;
+        if (createdPropMap.has(key)) {
+          propertyId = createdPropMap.get(key) ?? null;
+        } else {
+          const { data: newProp } = await supabase
+            .from('cleaning_properties')
+            .insert({
+              client_id: item.client_id,
+              name: item.property_name.trim(),
+              address: item.address.trim(),
+              area: item.area?.trim() || null,
+              floor: item.floor?.trim() || null,
+              access_code: item.access_code?.trim() || null,
+              entry_instructions: item.entry_instructions?.trim() || null,
+              cleaning_instructions: item.cleaning_instructions?.trim() || null,
+            })
+            .select('id')
+            .single();
+
+          if (newProp?.id) {
+            propertyId = newProp.id;
+            createdPropMap.set(key, newProp.id);
+          }
+        }
+      }
+
+      payloads.push({
+        category: item.category,
+        client_id: item.client_id || null,
+        property_id: propertyId,
+        client_name: item.client_name?.trim() || 'Πελάτης SabeeApp',
+        client_phone: item.client_phone?.trim() || null,
+        property_name: item.property_name.trim(),
+        address,
+        area: item.area?.trim() || null,
+        floor: item.floor?.trim() || null,
+        access_code: item.access_code?.trim() || null,
+        entry_instructions: item.entry_instructions?.trim() || null,
+        cleaning_instructions: item.cleaning_instructions?.trim() || null,
+        scheduled_date: item.scheduled_date,
+        scheduled_time: item.scheduled_time?.trim() || '11:00 - 14:00',
+        status: 'scheduled' as const,
+        priority: item.priority || 'normal',
+        cleaner_name: item.cleaner_name?.trim() || null,
+        driver_name: item.driver_name?.trim() || null,
+        linen_requirements: item.linen_requirements?.trim() || null,
+        special_notes: item.special_notes?.trim() || null,
+        price: item.price != null && !isNaN(Number(item.price)) ? Number(item.price) : null,
+        updated_at: now,
+      });
+    }
+
+    const { data: inserted, error } = await supabase
+      .from('cleaning_records')
+      .insert(payloads)
+      .select();
+
+    if (!error && inserted) {
+      revalidatePath('/admin/cleanings');
+      revalidatePath('/admin/cleanings/airbnb');
+      revalidatePath('/admin/cleanings/hotels');
+      revalidatePath('/admin/cleanings/clients');
+      revalidatePath('/admin');
+      return { success: true, data: inserted as CleaningRecord[] };
+    }
+  } catch {
+    // fallback to JSON store
+  }
+
+  const store = await readFallbackStore();
+  const createdPropMap = new Map<string, string>();
+  const createdRecords: CleaningRecord[] = [];
+
+  for (const item of items) {
+    let propertyId = item.property_id || null;
+    const address = item.address?.trim() || 'Διεύθυνση προς συμπλήρωση';
+
+    if (item.savePropertyToClient && item.client_id && !propertyId && item.address?.trim()) {
+      const key = `${item.client_id}::${item.property_name.trim().toLowerCase()}`;
+      if (createdPropMap.has(key)) {
+        propertyId = createdPropMap.get(key) ?? null;
+      } else {
+        const clientIdx = store.clients.findIndex((c) => c.id === item.client_id);
+        if (clientIdx !== -1) {
+          const newPropId = crypto.randomUUID();
+          const newProp: CleaningProperty = {
+            id: newPropId,
+            client_id: item.client_id,
+            name: item.property_name.trim(),
+            address: item.address.trim(),
+            area: item.area?.trim() || '',
+            floor: item.floor?.trim() || '',
+            access_code: item.access_code?.trim() || '',
+            entry_instructions: item.entry_instructions?.trim() || '',
+            cleaning_instructions: item.cleaning_instructions?.trim() || '',
+            created_at: now,
+            updated_at: now,
+          };
+          if (!store.clients[clientIdx].properties) {
+            store.clients[clientIdx].properties = [];
+          }
+          store.clients[clientIdx].properties!.push(newProp);
+          propertyId = newPropId;
+          createdPropMap.set(key, newPropId);
+        }
+      }
+    }
+
+    const record: CleaningRecord = {
+      id: crypto.randomUUID(),
+      category: item.category,
+      client_id: item.client_id || null,
+      property_id: propertyId,
+      client_name: item.client_name?.trim() || 'Πελάτης SabeeApp',
+      client_phone: item.client_phone?.trim() || undefined,
+      property_name: item.property_name.trim(),
+      address,
+      area: item.area?.trim() || undefined,
+      floor: item.floor?.trim() || undefined,
+      access_code: item.access_code?.trim() || undefined,
+      entry_instructions: item.entry_instructions?.trim() || undefined,
+      cleaning_instructions: item.cleaning_instructions?.trim() || undefined,
+      scheduled_date: item.scheduled_date,
+      scheduled_time: item.scheduled_time?.trim() || '11:00 - 14:00',
+      status: 'scheduled',
+      priority: item.priority || 'normal',
+      cleaner_name: item.cleaner_name?.trim() || undefined,
+      driver_name: item.driver_name?.trim() || undefined,
+      linen_requirements: item.linen_requirements?.trim() || undefined,
+      special_notes: item.special_notes?.trim() || undefined,
+      price: item.price != null && !isNaN(Number(item.price)) ? Number(item.price) : null,
+      created_at: now,
+      updated_at: now,
+    };
+
+    createdRecords.push(record);
+    store.cleanings.unshift(record);
+  }
+
+  await writeFallbackStore(store);
+  revalidatePath('/admin/cleanings');
+  revalidatePath('/admin/cleanings/airbnb');
+  revalidatePath('/admin/cleanings/hotels');
+  revalidatePath('/admin/cleanings/clients');
+  revalidatePath('/admin');
+  return { success: true, data: createdRecords };
 }

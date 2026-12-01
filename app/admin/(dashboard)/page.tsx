@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Plus, Users } from 'lucide-react';
+import { Plus, Users, Upload } from 'lucide-react';
 import { requireAdmin } from '@/lib/auth';
 import { SUPER_ADMIN_EMAIL } from '@/components/admin/navConfig';
 import { getCleanings, getClients } from '@/app/actions/cleanings';
@@ -61,6 +61,13 @@ export default async function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/admin/cleanings/airbnb?import=1"
+            className="inline-flex items-center gap-1.5 border border-border bg-white hover:border-teal/50 text-navy text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg transition-colors"
+          >
+            <Upload className="w-4 h-4 text-teal-dark" strokeWidth={1.75} />
+            Εισαγωγή SabeeApp
+          </Link>
           <Link
             href="/admin/cleanings/clients"
             className="inline-flex items-center gap-1.5 border border-border bg-white hover:border-navy/30 text-navy text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg transition-colors"

@@ -1,6 +1,6 @@
 'use client';
 
-import { Home, Building, Plus, RotateCcw } from 'lucide-react';
+import { Home, Building, Plus, RotateCcw, Upload } from 'lucide-react';
 import type { CleaningCategory } from '@/lib/types/cleanings';
 
 interface CleaningsEmptyStateProps {
@@ -8,6 +8,7 @@ interface CleaningsEmptyStateProps {
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   onOpenNewModal: () => void;
+  onOpenImportModal?: () => void;
 }
 
 export function CleaningsEmptyState({
@@ -15,6 +16,7 @@ export function CleaningsEmptyState({
   hasActiveFilters,
   onResetFilters,
   onOpenNewModal,
+  onOpenImportModal,
 }: CleaningsEmptyStateProps) {
   const isAirbnb = category === 'airbnb';
 
@@ -43,6 +45,16 @@ export function CleaningsEmptyState({
           >
             <RotateCcw className="w-3.5 h-3.5 text-muted" strokeWidth={1.75} />
             <span>Επαναφορά φίλτρων</span>
+          </button>
+        )}
+        {onOpenImportModal && (
+          <button
+            type="button"
+            onClick={onOpenImportModal}
+            className="inline-flex items-center gap-1.5 min-h-10 px-3.5 py-2 rounded-lg text-xs font-semibold text-navy bg-white border border-border hover:border-teal/50 transition-colors cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-teal-dark" strokeWidth={1.75} />
+            <span>Εισαγωγή Export (Excel / PDF)</span>
           </button>
         )}
         <button

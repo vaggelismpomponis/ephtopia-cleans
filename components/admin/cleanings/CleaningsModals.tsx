@@ -8,6 +8,7 @@ import type {
 } from '@/lib/types/cleanings';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { CleaningModal } from './CleaningModal';
+import { CleaningImportModal } from './CleaningImportModal';
 import { CleaningDetailModal } from './CleaningDetailModal';
 import { PrintSlipModal } from './PrintSlipModal';
 
@@ -19,6 +20,10 @@ interface CleaningsModalsProps {
   isCleaningModalOpen: boolean;
   onCloseCleaningModal: () => void;
   onCleaningSaved: (saved: CleaningRecord) => void;
+  isImportModalOpen: boolean;
+  onCloseImportModal: () => void;
+  onCleaningsImported: (created: CleaningRecord[]) => void;
+  droppedImportFile: File | null;
   cleaningToEdit: CleaningRecord | null;
   detailCleaning: CleaningRecord | null;
   onCloseDetailModal: () => void;
@@ -43,6 +48,10 @@ export function CleaningsModals({
   isCleaningModalOpen,
   onCloseCleaningModal,
   onCleaningSaved,
+  isImportModalOpen,
+  onCloseImportModal,
+  onCleaningsImported,
+  droppedImportFile,
   cleaningToEdit,
   detailCleaning,
   onCloseDetailModal,
@@ -68,6 +77,17 @@ export function CleaningsModals({
         defaultCategory={category}
         clients={clients}
       />
+
+      {isImportModalOpen && (
+        <CleaningImportModal
+          isOpen={isImportModalOpen}
+          onClose={onCloseImportModal}
+          onImported={onCleaningsImported}
+          defaultCategory={category}
+          clients={clients}
+          initialFile={droppedImportFile}
+        />
+      )}
 
       <CleaningDetailModal
         isOpen={!!detailCleaning}

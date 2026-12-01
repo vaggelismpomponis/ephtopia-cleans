@@ -1,18 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { Printer, Plus } from 'lucide-react';
+import { Printer, Plus, Upload } from 'lucide-react';
 import type { CleaningCategory } from '@/lib/types/cleanings';
 
 interface CleaningsHeaderProps {
   category: CleaningCategory;
   onOpenNewModal: () => void;
+  onOpenImportModal: () => void;
   onOpenPrintDaily: () => void;
 }
 
 export function CleaningsHeader({
   category,
   onOpenNewModal,
+  onOpenImportModal,
   onOpenPrintDaily,
 }: CleaningsHeaderProps) {
   const isAirbnb = category === 'airbnb';
@@ -55,7 +57,16 @@ export function CleaningsHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenImportModal}
+          className="inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 bg-white hover:bg-warm-white text-navy font-semibold rounded-lg text-xs sm:text-sm border border-border hover:border-teal/50 transition-colors cursor-pointer"
+        >
+          <Upload className="w-4 h-4 text-teal-dark" strokeWidth={1.75} />
+          <span>Εισαγωγή SabeeApp</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenPrintDaily}

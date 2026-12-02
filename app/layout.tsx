@@ -75,6 +75,7 @@ export default function RootLayout({
     <html
       lang="el"
       className={cn("antialiased", manrope.variable, sourceSans.variable, "font-sans", geist.variable)}
+      suppressHydrationWarning
     >
       <head>
         <script
@@ -84,7 +85,10 @@ export default function RootLayout({
           suppressHydrationWarning
         />
       </head>
-      <body className="min-h-dvh flex flex-col bg-background text-foreground">{children}</body>
+      <body
+        className="min-h-dvh flex flex-col bg-background text-foreground"
+        suppressHydrationWarning
+      >{children}</body>
     </html>
   );
 }

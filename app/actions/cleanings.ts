@@ -13,6 +13,8 @@ import type {
   CleaningProperty,
   CleaningRecord,
   ActionResult,
+  SabeeImportItem,
+  SabeeImportResult,
 } from '@/lib/types/cleanings';
 import type { BatchCleaningImportItem } from '@/lib/types/cleaningImport';
 
@@ -859,4 +861,247 @@ export async function saveCleaningsBatch(
   revalidatePath('/admin/cleanings/clients');
   revalidatePath('/admin');
   return { success: true, data: createdRecords };
+}
+
+// ──────────────────────────────────────────────────────────────
+// SABEEAPP BULK IMPORT ACTION
+// ──────────────────────────────────────────────────────────────
+
+function findExistingSabeeRecord(records: CleaningRecord[], item: SabeeImportItem): CleaningRecord | undefined {
+  const tag = `[SabeeApp #${item.reservation_id}]`;
+  const byTag = records.find((r) => r.special_notes?.includes(tag));
+  if (byTag) return byTag;
+
+  const targetName = item.property_name.trim().toLowerCase();
+  return records.find(
+    (r) =>
+      r.status !== 'cancelled' &&
+      r.scheduled_date === item.scheduled_date &&
+      r.property_name.trim().toLowerCase() === targetName
+  );
+}
+
+function hasImportableChanges(existing: CleaningRecord, item: SabeeImportItem): boolean {
+  const norm = (val?: string | null) => (val ?? '').trim();
+  return (
+    existing.status === 'cancelled' ||
+    existing.scheduled_date !== item.scheduled_date ||
+    norm(existing.scheduled_time) !== norm(item.scheduled_time) ||
+    existing.priority !== item.priority ||
+    norm(existing.linen_requirements) !== norm(item.linen_requirements) ||
+    norm(existing.special_notes) !== norm(item.special_notes) ||
+    (existing.property_id ?? null) !== (item.property_id ?? null) ||
+    norm(existing.address) !== norm(item.address) ||
+    norm(existing.area) !== norm(item.area) ||
+    norm(existing.floor) !== norm(item.floor) ||
+    norm(existing.access_code) !== norm(item.access_code) ||
+    norm(existing.entry_instructions) !== norm(item.entry_instructions) ||
+    norm(existing.cleaning_instructions) !== norm(item.cleaning_instructions)
+  );
+}
+
+function buildImportPayload(
+  category: CleaningCategory,
+  clientId: string | null,
+  clientName: string,
+  clientPhone: string | null,
+  item: SabeeImportItem,
+  status: CleaningStatus,
+  now: string
+) {
+  return {
+    category,
+    client_id: clientId,
+    property_id: item.property_id || null,
+    client_name: clientName,
+    client_phone: clientPhone,
+    property_name: item.property_name,
+    address: item.address,
+    area: item.area || null,
+    floor: item.floor || null,
+    access_code: item.access_code || null,
+    entry_instructions: item.entry_instructions || null,
+    cleaning_instructions: item.cleaning_instructions || null,
+    scheduled_date: item.scheduled_date,
+    scheduled_time: item.scheduled_time || null,
+    status,
+    priority: item.priority || 'normal',
+    linen_requirements: item.linen_requirements || null,
+    special_notes: item.special_notes || null,
+    updated_at: now,
+  };
+}
+
+function findRecordsToCancel(records: CleaningRecord[], cancelledReservationIds: string[]): CleaningRecord[] {
+  if (cancelledReservationIds.length === 0) return [];
+  return records.filter((r) => {
+    if (r.status === 'completed' || r.status === 'cancelled') return false;
+    return cancelledReservationIds.some((resId) => r.special_notes?.includes(`[SabeeApp #${resId}]`));
+  });
+}
+
+export async function importSabeeAppCleanings(params: {
+  category: CleaningCategory;
+  client_id?: string | null;
+  client_name: string;
+  client_phone?: string;
+  items: SabeeImportItem[];
+  cancelledReservationIds?: string[];
+}): Promise<ActionResult<SabeeImportResult>> {
+  await requireAdmin();
+
+  const clientName = params.client_name.trim();
+  if (!clientName) {
+    return { success: false, error: 'Το όνομα πελάτη είναι υποχρεωτικό.' };
+  }
+  if (!params.items || params.items.length === 0) {
+    return { success: false, error: 'Δεν επιλέχθηκαν καθαρισμοί για εισαγωγή.' };
+  }
+
+  const clientId = params.client_id || null;
+  const clientPhone = params.client_phone?.trim() || null;
+  const cancelledResIds = params.cancelledReservationIds ?? [];
+  const now = new Date().toISOString();
+
+  const created: CleaningRecord[] = [];
+  const updated: CleaningRecord[] = [];
+  const cancelledIds: string[] = [];
+  let skippedCount = 0;
+
+  try {
+    const supabase = createAdminClient();
+    const { data: existingRows, error: fetchErr } = await supabase
+      .from('cleaning_records')
+      .select('*')
+      .eq('category', params.category);
+
+    if (!fetchErr && existingRows) {
+      const records = existingRows as CleaningRecord[];
+
+      for (const item of params.items) {
+        const existing = findExistingSabeeRecord(records, item);
+        if (existing) {
+          if (!hasImportableChanges(existing, item)) {
+            skippedCount++;
+            continue;
+          }
+          const nextStatus: CleaningStatus = existing.status === 'cancelled' ? 'scheduled' : existing.status;
+          const payload = buildImportPayload(params.category, clientId, clientName, clientPhone, item, nextStatus, now);
+          const { data: updatedRow, error: updErr } = await supabase
+            .from('cleaning_records')
+            .update(payload)
+            .eq('id', existing.id)
+            .select()
+            .single();
+
+          if (!updErr && updatedRow) {
+            updated.push(updatedRow as CleaningRecord);
+          }
+        } else {
+          const payload = buildImportPayload(params.category, clientId, clientName, clientPhone, item, 'scheduled', now);
+          const { data: createdRow, error: insErr } = await supabase
+            .from('cleaning_records')
+            .insert(payload)
+            .select()
+            .single();
+
+          if (!insErr && createdRow) {
+            const rec = createdRow as CleaningRecord;
+            created.push(rec);
+            records.push(rec);
+          }
+        }
+      }
+
+      for (const rec of findRecordsToCancel(records, cancelledResIds)) {
+        const { error: cancelErr } = await supabase
+          .from('cleaning_records')
+          .update({ status: 'cancelled', updated_at: now })
+          .eq('id', rec.id);
+        if (!cancelErr) {
+          cancelledIds.push(rec.id);
+        }
+      }
+
+      revalidatePath('/admin/cleanings');
+      revalidatePath('/admin/cleanings/airbnb');
+      revalidatePath('/admin/cleanings/hotels');
+      return { success: true, data: { created, updated, cancelledIds, skippedCount } };
+    }
+  } catch {
+    // Fallback to local JSON store
+  }
+
+  const store = await readFallbackStore();
+  const categoryRecords = store.cleanings.filter((c) => c.category === params.category);
+
+  for (const item of params.items) {
+    const existing = findExistingSabeeRecord(categoryRecords, item);
+    if (existing) {
+      if (!hasImportableChanges(existing, item)) {
+        skippedCount++;
+        continue;
+      }
+      const nextStatus: CleaningStatus = existing.status === 'cancelled' ? 'scheduled' : existing.status;
+      const idx = store.cleanings.findIndex((c) => c.id === existing.id);
+      if (idx !== -1) {
+        const merged: CleaningRecord = {
+          ...store.cleanings[idx],
+          ...buildImportPayload(params.category, clientId, clientName, clientPhone, item, nextStatus, now),
+          client_phone: clientPhone ?? undefined,
+          area: item.area || undefined,
+          floor: item.floor || undefined,
+          access_code: item.access_code || undefined,
+          entry_instructions: item.entry_instructions || undefined,
+          cleaning_instructions: item.cleaning_instructions || undefined,
+          scheduled_time: item.scheduled_time || undefined,
+          linen_requirements: item.linen_requirements || undefined,
+          special_notes: item.special_notes || undefined,
+        };
+        store.cleanings[idx] = merged;
+        updated.push(merged);
+      }
+    } else {
+      const rec: CleaningRecord = {
+        id: crypto.randomUUID(),
+        category: params.category,
+        client_id: clientId,
+        property_id: item.property_id || null,
+        client_name: clientName,
+        client_phone: clientPhone ?? undefined,
+        property_name: item.property_name,
+        address: item.address,
+        area: item.area || undefined,
+        floor: item.floor || undefined,
+        access_code: item.access_code || undefined,
+        entry_instructions: item.entry_instructions || undefined,
+        cleaning_instructions: item.cleaning_instructions || undefined,
+        scheduled_date: item.scheduled_date,
+        scheduled_time: item.scheduled_time || undefined,
+        status: 'scheduled',
+        priority: item.priority || 'normal',
+        linen_requirements: item.linen_requirements || undefined,
+        special_notes: item.special_notes || undefined,
+        created_at: now,
+        updated_at: now,
+      };
+      store.cleanings.unshift(rec);
+      categoryRecords.push(rec);
+      created.push(rec);
+    }
+  }
+
+  for (const rec of findRecordsToCancel(categoryRecords, cancelledResIds)) {
+    const idx = store.cleanings.findIndex((c) => c.id === rec.id);
+    if (idx !== -1) {
+      store.cleanings[idx] = { ...store.cleanings[idx], status: 'cancelled', updated_at: now };
+      cancelledIds.push(rec.id);
+    }
+  }
+
+  await writeFallbackStore(store);
+  revalidatePath('/admin/cleanings');
+  revalidatePath('/admin/cleanings/airbnb');
+  revalidatePath('/admin/cleanings/hotels');
+  return { success: true, data: { created, updated, cancelledIds, skippedCount } };
 }

@@ -13,6 +13,7 @@ import {
 
 interface CleaningCardProps {
   cleaning: CleaningRecord;
+  index?: number;
   isCopied: boolean;
   onCopyCode: (id: string, code: string, e: React.MouseEvent) => void;
   onSelect: (c: CleaningRecord) => void;
@@ -24,6 +25,7 @@ interface CleaningCardProps {
 
 export function CleaningCard({
   cleaning,
+  index,
   isCopied,
   onCopyCode,
   onSelect,
@@ -44,6 +46,11 @@ export function CleaningCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
+              {index != null && (
+                <span className="text-xs font-semibold text-muted tabular-nums shrink-0">
+                  {index}.
+                </span>
+              )}
               <h3 className="font-bold text-base text-navy group-hover:text-teal-dark transition-colors font-heading truncate">
                 {getCleaningDisplayName(c)}
               </h3>

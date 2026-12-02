@@ -46,12 +46,26 @@ export async function proxy(request: NextRequest) {
   );
 
   // Verify session — getUser() is secure (hits Supabase Auth server)
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error } = await supabase.auth.getUser();
 
   if (!user) {
     const loginUrl = new URL('/admin/login', request.url);
     loginUrl.searchParams.set('redirectTo', pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirectResponse = NextResponse.redirect(loginUrl);
+
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+
+    if (error?.code === 'refresh_token_not_found' || error?.status === 400) {
+      request.cookies.getAll().forEach(({ name }) => {
+        if (name.startsWith('sb-')) {
+          redirectResponse.cookies.delete(name);
+        }
+      });
+    }
+
+    return redirectResponse;
   }
 
   return response;

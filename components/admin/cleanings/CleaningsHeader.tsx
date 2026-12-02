@@ -57,7 +57,7 @@ export function CleaningsHeader({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
         <button
           type="button"
           onClick={onOpenImportModal}

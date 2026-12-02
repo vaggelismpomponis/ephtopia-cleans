@@ -1,5 +1,5 @@
 import 'server-only';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/server';
 import { siteContent } from '@/lib/content';
 import { faqItems, pricingTiers, type FAQItem, type PricingTier } from '@/lib/constants';
 
@@ -24,7 +24,7 @@ export async function getContent(): Promise<ContentBundle> {
   const pricing: PricingTier[] = JSON.parse(JSON.stringify(pricingTiers));
 
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
     const { data, error } = await supabase
       .from('site_content')
       .select('section, content_key, content_value, content_type');

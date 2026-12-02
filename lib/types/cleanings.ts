@@ -69,6 +69,32 @@ export type ActionResult<T = unknown> = {
   id?: string;
 };
 
+export interface SabeeImportItem {
+  reservation_id: string;
+  reservation_code: string;
+  room_name: string;
+  property_id?: string | null;
+  property_name: string;
+  address: string;
+  area?: string;
+  floor?: string;
+  access_code?: string;
+  entry_instructions?: string;
+  cleaning_instructions?: string;
+  scheduled_date: string; // YYYY-MM-DD
+  scheduled_time?: string;
+  priority: CleaningPriority;
+  linen_requirements?: string;
+  special_notes?: string;
+}
+
+export interface SabeeImportResult {
+  created: CleaningRecord[];
+  updated: CleaningRecord[];
+  cancelledIds: string[];
+  skippedCount: number;
+}
+
 export const CLEANING_STATUS_CONFIG: Record<
   CleaningStatus,
   { label: string; bg: string; text: string; border: string; dot: string }

@@ -37,6 +37,7 @@ export function CleaningsTable({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-border bg-warm-white text-muted font-semibold uppercase tracking-wider text-[11px]">
+              <th className="py-3 pl-4 pr-2 font-heading w-10">#</th>
               <th className="py-3 px-4 font-heading">Κατάλυμα</th>
               <th className="py-3 px-4 font-heading">Ημερομηνία &amp; Ώρα</th>
               <th className="py-3 px-4 font-heading hidden lg:table-cell">Διεύθυνση</th>
@@ -46,7 +47,7 @@ export function CleaningsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {cleanings.map((c) => {
+            {cleanings.map((c, index) => {
               const priorityConfig = CLEANING_PRIORITY_CONFIG[c.priority];
               return (
                 <tr
@@ -54,6 +55,9 @@ export function CleaningsTable({
                   onClick={() => onSelect(c)}
                   className="hover:bg-warm-white/60 transition-colors cursor-pointer group"
                 >
+                  <td className="py-3 pl-4 pr-2 text-xs font-semibold text-muted tabular-nums whitespace-nowrap">
+                    {index + 1}
+                  </td>
                   <td className="py-3 px-4 max-w-[240px]">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-semibold text-navy group-hover:text-teal-dark transition-colors text-sm truncate">

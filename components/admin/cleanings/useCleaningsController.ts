@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import type { CleaningCategory, CleaningRecord, CleaningStatus } from '@/lib/types/cleanings';
+import type { CleaningCategory, CleaningRecord, CleaningStatus, SabeeImportResult } from '@/lib/types/cleanings';
 import { updateCleaningStatus, deleteCleaning } from '@/app/actions/cleanings';
 import {
   subscribeCleaningsViewMode,
@@ -43,6 +43,7 @@ export function useCleaningsController(
   const [detailCleaning, setDetailCleaning] = useState<CleaningRecord | null>(null);
   const [printCleaning, setPrintCleaning] = useState<CleaningRecord | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isSabeeCsvModalOpen, setIsSabeeCsvModalOpen] = useState(false);
   const [cleaningToDelete, setCleaningToDelete] = useState<CleaningRecord | null>(null);
   const [isDeletingCleaning, setIsDeletingCleaning] = useState(false);
 
@@ -114,6 +115,7 @@ export function useCleaningsController(
   };
 
   return {
+    allCleanings: cleanings,
     viewMode,
     setViewMode: persistCleaningsViewMode,
     dateFilter,
@@ -145,6 +147,8 @@ export function useCleaningsController(
     setPrintCleaning,
     isPrintModalOpen,
     setIsPrintModalOpen,
+    isSabeeCsvModalOpen,
+    setIsSabeeCsvModalOpen,
     cleaningToDelete,
     setCleaningToDelete,
     isDeletingCleaning,
@@ -168,6 +172,19 @@ export function useCleaningsController(
     },
     onDeleted: (id: string) => {
       setCleanings((prev) => prev.filter((c) => c.id !== id));
+      router.refresh();
+    },
+    onBatchImported: (result: SabeeImportResult) => {
+      setCleanings((prev) => {
+        const updatedMap = new Map(result.updated.map((r) => [r.id, r]));
+        const cancelSet = new Set(result.cancelledIds);
+        const merged = prev.map((c) => {
+          if (updatedMap.has(c.id)) return updatedMap.get(c.id)!;
+          if (cancelSet.has(c.id)) return { ...c, status: 'cancelled' as const };
+          return c;
+        });
+        return [...result.created, ...merged];
+      });
       router.refresh();
     },
   };

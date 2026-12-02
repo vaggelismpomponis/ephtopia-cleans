@@ -57,19 +57,19 @@ export function CleaningsView({
   };
 
   const handleDragEnter = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen) return;
+    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen || ctrl.isSabeeCsvModalOpen) return;
     e.preventDefault();
     dragDepthRef.current += 1;
     setIsPageDragActive(true);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen) return;
+    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen || ctrl.isSabeeCsvModalOpen) return;
     e.preventDefault();
   };
 
   const handleDragLeave = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen) return;
+    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen || ctrl.isSabeeCsvModalOpen) return;
     e.preventDefault();
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
     if (dragDepthRef.current === 0) {
@@ -78,7 +78,7 @@ export function CleaningsView({
   };
 
   const handleDrop = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen) return;
+    if (!e.dataTransfer.types.includes('Files') || ctrl.isImportModalOpen || ctrl.isSabeeCsvModalOpen) return;
     e.preventDefault();
     dragDepthRef.current = 0;
     setIsPageDragActive(false);
@@ -115,7 +115,7 @@ export function CleaningsView({
       <CleaningsHeader
         category={category}
         onOpenNewModal={openNew}
-        onOpenImportModal={() => openImport(null)}
+        onOpenImportModal={() => ctrl.setIsSabeeCsvModalOpen(true)}
         onOpenPrintDaily={() => {
           ctrl.setPrintCleaning(ctrl.filteredCleanings[0] || null);
           ctrl.setIsPrintModalOpen(true);
@@ -176,10 +176,11 @@ export function CleaningsView({
         />
       ) : ctrl.viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {ctrl.filteredCleanings.map((c) => (
+          {ctrl.filteredCleanings.map((c, idx) => (
             <CleaningCard
               key={c.id}
               cleaning={c}
+              index={idx + 1}
               isCopied={ctrl.copiedCodeId === c.id}
               onCopyCode={ctrl.handleCopyCode}
               onSelect={ctrl.setDetailCleaning}
@@ -206,6 +207,7 @@ export function CleaningsView({
       <CleaningsModals
         category={category}
         clients={clients}
+        allCleanings={ctrl.allCleanings}
         filteredCleanings={ctrl.filteredCleanings}
         selectedDate={ctrl.selectedDate}
         isCleaningModalOpen={ctrl.isCleaningModalOpen}
@@ -236,6 +238,9 @@ export function CleaningsView({
         isPrintModalOpen={ctrl.isPrintModalOpen}
         onClosePrintModal={() => ctrl.setIsPrintModalOpen(false)}
         printCleaning={ctrl.printCleaning}
+        isSabeeCsvModalOpen={ctrl.isSabeeCsvModalOpen}
+        onCloseSabeeCsvModal={() => ctrl.setIsSabeeCsvModalOpen(false)}
+        onBatchImported={ctrl.onBatchImported}
         cleaningToDelete={ctrl.cleaningToDelete}
         isDeletingCleaning={ctrl.isDeletingCleaning}
         onConfirmDelete={ctrl.handleConfirmDelete}

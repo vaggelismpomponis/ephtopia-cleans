@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin } from '@/lib/auth';
 import { z } from 'zod';
@@ -45,7 +45,7 @@ const ApplicationSchema = z.object({
 // ──────────────────────────────────────────────────────────────
 
 export async function getActiveJobs(): Promise<Job[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from('jobs')
     .select('*')
@@ -61,7 +61,7 @@ export async function getActiveJobs(): Promise<Job[]> {
 // ──────────────────────────────────────────────────────────────
 
 export async function getJob(id: string): Promise<Job | null> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from('jobs')
     .select('*')

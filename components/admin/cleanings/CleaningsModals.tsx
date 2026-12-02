@@ -5,16 +5,19 @@ import type {
   CleaningCategory,
   CleaningClient,
   CleaningStatus,
+  SabeeImportResult,
 } from '@/lib/types/cleanings';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { CleaningModal } from './CleaningModal';
 import { CleaningImportModal } from './CleaningImportModal';
 import { CleaningDetailModal } from './CleaningDetailModal';
 import { PrintSlipModal } from './PrintSlipModal';
+import { SabeeAppImportModal } from './SabeeAppImportModal';
 
 interface CleaningsModalsProps {
   category: CleaningCategory;
   clients: CleaningClient[];
+  allCleanings?: CleaningRecord[];
   filteredCleanings: CleaningRecord[];
   selectedDate: string;
   isCleaningModalOpen: boolean;
@@ -34,6 +37,9 @@ interface CleaningsModalsProps {
   isPrintModalOpen: boolean;
   onClosePrintModal: () => void;
   printCleaning: CleaningRecord | null;
+  isSabeeCsvModalOpen?: boolean;
+  onCloseSabeeCsvModal?: () => void;
+  onBatchImported?: (result: SabeeImportResult) => void;
   cleaningToDelete: CleaningRecord | null;
   isDeletingCleaning: boolean;
   onConfirmDelete: () => void;
@@ -43,6 +49,7 @@ interface CleaningsModalsProps {
 export function CleaningsModals({
   category,
   clients,
+  allCleanings,
   filteredCleanings,
   selectedDate,
   isCleaningModalOpen,
@@ -62,6 +69,9 @@ export function CleaningsModals({
   isPrintModalOpen,
   onClosePrintModal,
   printCleaning,
+  isSabeeCsvModalOpen = false,
+  onCloseSabeeCsvModal,
+  onBatchImported,
   cleaningToDelete,
   isDeletingCleaning,
   onConfirmDelete,
@@ -107,6 +117,17 @@ export function CleaningsModals({
         selectedDate={selectedDate}
         category={category}
       />
+
+      {onCloseSabeeCsvModal && onBatchImported && (
+        <SabeeAppImportModal
+          isOpen={isSabeeCsvModalOpen}
+          onClose={onCloseSabeeCsvModal}
+          category={category}
+          clients={clients}
+          existingCleanings={allCleanings ?? filteredCleanings}
+          onImported={onBatchImported}
+        />
+      )}
 
       <ConfirmModal
         open={!!cleaningToDelete}

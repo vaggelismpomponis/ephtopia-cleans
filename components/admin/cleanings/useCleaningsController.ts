@@ -3,6 +3,7 @@
 import { useState, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CleaningCategory, CleaningRecord, CleaningStatus, SabeeImportResult } from '@/lib/types/cleanings';
+import { getKnownBuilding, type KnownBuildingId } from '@/lib/cleanings/buildingLabels';
 import { updateCleaningStatus, deleteCleaning } from '@/app/actions/cleanings';
 import {
   subscribeCleaningsViewMode,
@@ -32,6 +33,7 @@ export function useCleaningsController(
   const [dateFilter, setDateFilter] = useState('all');
   const [customDate, setCustomDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [buildingFilter, setBuildingFilter] = useState<'all' | KnownBuildingId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
 
@@ -47,6 +49,17 @@ export function useCleaningsController(
   const [cleaningToDelete, setCleaningToDelete] = useState<CleaningRecord | null>(null);
   const [isDeletingCleaning, setIsDeletingCleaning] = useState(false);
 
+  const buildingCounts = useMemo(() => {
+    const counts: Record<KnownBuildingId, number> = { sleepbox: 0, factory: 0, walls: 0 };
+    for (const c of cleanings) {
+      const building = getKnownBuilding(c.property_name, c.address);
+      if (building) {
+        counts[building.id] += 1;
+      }
+    }
+    return counts;
+  }, [cleanings]);
+
   const filteredCleanings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return cleanings.filter((c) => {
@@ -54,11 +67,20 @@ export function useCleaningsController(
       if (dateFilter === 'tomorrow' && c.scheduled_date !== tomorrowStr) return false;
       if (dateFilter === 'custom' && customDate && c.scheduled_date !== customDate) return false;
       if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      const building = getKnownBuilding(c.property_name, c.address);
+      if (buildingFilter !== 'all' && building?.id !== buildingFilter) return false;
       if (!q) return true;
-      return [c.property_name, c.address, c.client_name, c.cleaner_name, c.driver_name, c.access_code]
-        .some((val) => val?.toLowerCase().includes(q));
+      return [
+        c.property_name,
+        building?.label,
+        c.address,
+        c.client_name,
+        c.cleaner_name,
+        c.driver_name,
+        c.access_code,
+      ].some((val) => val?.toLowerCase().includes(q));
     });
-  }, [cleanings, dateFilter, customDate, statusFilter, searchQuery, todayStr, tomorrowStr]);
+  }, [cleanings, dateFilter, customDate, statusFilter, buildingFilter, searchQuery, todayStr, tomorrowStr]);
 
   const stats = useMemo(() => {
     const todayItems = cleanings.filter((c) => c.scheduled_date === todayStr);
@@ -111,6 +133,7 @@ export function useCleaningsController(
     setDateFilter('all');
     setCustomDate('');
     setStatusFilter('all');
+    setBuildingFilter('all');
     setSearchQuery('');
   };
 
@@ -124,12 +147,20 @@ export function useCleaningsController(
     setCustomDate,
     statusFilter,
     setStatusFilter,
+    buildingFilter,
+    setBuildingFilter,
+    buildingCounts,
     searchQuery,
     setSearchQuery,
     copiedCodeId,
     filteredCleanings,
     stats,
-    hasActiveFilters: dateFilter !== 'all' || statusFilter !== 'all' || searchQuery.trim().length > 0 || customDate !== '',
+    hasActiveFilters:
+      dateFilter !== 'all' ||
+      statusFilter !== 'all' ||
+      buildingFilter !== 'all' ||
+      searchQuery.trim().length > 0 ||
+      customDate !== '',
     selectedDate: dateFilter === 'today' ? todayStr : dateFilter === 'tomorrow' ? tomorrowStr : customDate || todayStr,
     isCleaningModalOpen,
     setIsCleaningModalOpen,

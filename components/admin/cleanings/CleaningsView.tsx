@@ -159,6 +159,9 @@ export function CleaningsView({
         onCustomDateChange={ctrl.setCustomDate}
         statusFilter={ctrl.statusFilter}
         onStatusFilterChange={ctrl.setStatusFilter}
+        buildingFilter={ctrl.buildingFilter}
+        onBuildingFilterChange={ctrl.setBuildingFilter}
+        buildingCounts={ctrl.buildingCounts}
         viewMode={ctrl.viewMode}
         onViewModeChange={ctrl.setViewMode}
         totalFiltered={ctrl.filteredCleanings.length}

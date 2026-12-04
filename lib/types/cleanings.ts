@@ -1,3 +1,5 @@
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
+
 export type CleaningCategory = 'airbnb' | 'hotel';
 
 export type CleaningStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
@@ -184,6 +186,10 @@ export function hasAccessPin(code?: string | null): boolean {
 }
 
 export function formatPropertyTitle(name?: string | null, address?: string | null): string {
+  const building = getKnownBuilding(name, address);
+  if (building) {
+    return building.label;
+  }
   const trimmed = name?.trim();
   if (trimmed && trimmed !== '-' && trimmed !== '—' && trimmed.toLowerCase() !== 'χωρίς') {
     return trimmed;

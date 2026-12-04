@@ -1,6 +1,7 @@
 'use client';
 
 import type { CleaningProperty } from '@/lib/types/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 
 export interface RoomMappingValue {
   propertyId: string | null;
@@ -37,6 +38,7 @@ export function SabeeAppRoomMapper({
         {rooms.map((roomName) => {
           const current = mappings[roomName] ?? { propertyId: null, manualAddress: roomName };
           const isMatched = !!current.propertyId;
+          const building = getKnownBuilding(roomName);
 
           return (
             <div
@@ -44,9 +46,20 @@ export function SabeeAppRoomMapper({
               className="p-3 bg-warm-white border border-border rounded-lg space-y-2"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                <span className="text-xs font-semibold text-navy break-words">
-                  {roomName}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  {building && (
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${building.dotClass}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="text-xs font-semibold text-navy break-words">
+                    {building ? building.label : roomName}
+                  </span>
+                  {building && (
+                    <span className="text-[11px] text-muted truncate">· {roomName}</span>
+                  )}
+                </div>
                 <span
                   className={`text-[11px] font-semibold shrink-0 ${
                     isMatched ? 'text-teal-dark' : 'text-muted'

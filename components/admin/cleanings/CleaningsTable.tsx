@@ -2,6 +2,7 @@
 
 import type { CleaningRecord, CleaningStatus } from '@/lib/types/cleanings';
 import { CLEANING_PRIORITY_CONFIG } from '@/lib/types/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 import { StatusDropdown } from './StatusDropdown';
 import { CleaningRowActions } from './CleaningRowActions';
 import {
@@ -49,6 +50,7 @@ export function CleaningsTable({
           <tbody className="divide-y divide-border">
             {cleanings.map((c, index) => {
               const priorityConfig = CLEANING_PRIORITY_CONFIG[c.priority];
+              const building = getKnownBuilding(c.property_name, c.address);
               return (
                 <tr
                   key={c.id}
@@ -60,7 +62,16 @@ export function CleaningsTable({
                   </td>
                   <td className="py-3 px-4 max-w-[240px]">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-semibold text-navy group-hover:text-teal-dark transition-colors text-sm truncate">
+                      {building && (
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${building.dotClass}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        title={c.property_name || undefined}
+                        className="font-semibold text-navy group-hover:text-teal-dark transition-colors text-sm truncate"
+                      >
                         {getCleaningDisplayName(c)}
                       </span>
                       {c.priority !== 'normal' && (

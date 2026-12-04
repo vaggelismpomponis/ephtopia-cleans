@@ -3,6 +3,7 @@
 import { Check, Copy } from 'lucide-react';
 import type { CleaningRecord, CleaningStatus } from '@/lib/types/cleanings';
 import { CLEANING_PRIORITY_CONFIG } from '@/lib/types/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 import { StatusDropdown } from './StatusDropdown';
 import { CleaningRowActions } from './CleaningRowActions';
 import {
@@ -36,6 +37,7 @@ export function CleaningCard({
 }: CleaningCardProps) {
   const c = cleaning;
   const priorityConfig = CLEANING_PRIORITY_CONFIG[c.priority];
+  const building = getKnownBuilding(c.property_name, c.address);
 
   return (
     <div
@@ -51,7 +53,16 @@ export function CleaningCard({
                   {index}.
                 </span>
               )}
-              <h3 className="font-bold text-base text-navy group-hover:text-teal-dark transition-colors font-heading truncate">
+              {building && (
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${building.dotClass}`}
+                  aria-hidden="true"
+                />
+              )}
+              <h3
+                title={c.property_name || undefined}
+                className="font-bold text-base text-navy group-hover:text-teal-dark transition-colors font-heading truncate"
+              >
                 {getCleaningDisplayName(c)}
               </h3>
               {c.priority !== 'normal' && (

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { X, Printer, Pencil, Trash2 } from 'lucide-react';
 import type { CleaningRecord, CleaningStatus } from '@/lib/types/cleanings';
 import { CLEANING_PRIORITY_CONFIG, CLEANING_STATUS_CONFIG } from '@/lib/types/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 import { updateCleaningStatus, deleteCleaning } from '@/app/actions/cleanings';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { CleaningDetailBody } from './CleaningDetailBody';
@@ -37,6 +38,7 @@ export function CleaningDetailModal({
   if (!isOpen || !cleaning) return null;
 
   const priorityConfig = CLEANING_PRIORITY_CONFIG[cleaning.priority];
+  const building = getKnownBuilding(cleaning.property_name, cleaning.address);
 
   const handleStatusChange = async (newStatus: CleaningStatus) => {
     setUpdatingStatus(true);
@@ -74,9 +76,20 @@ export function CleaningDetailModal({
                   </span>
                 )}
               </div>
-              <h2 className="font-heading text-lg font-bold text-navy mt-0.5 truncate">
-                {cleaning.property_name || cleaning.address}
+              <h2 className="font-heading text-lg font-bold text-navy mt-0.5 flex items-center gap-2 min-w-0">
+                {building && (
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${building.dotClass}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="truncate">
+                  {building ? building.label : cleaning.property_name || cleaning.address}
+                </span>
               </h2>
+              {building && cleaning.property_name && cleaning.property_name !== building.label && (
+                <p className="text-xs text-muted truncate mt-0.5">{cleaning.property_name}</p>
+              )}
             </div>
 
             <button

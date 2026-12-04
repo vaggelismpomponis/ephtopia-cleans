@@ -3,6 +3,8 @@
 import { Search, X, LayoutGrid, List, RotateCcw } from 'lucide-react';
 import { CustomSelect } from './CustomSelect';
 import { CLEANING_STATUS_OPTIONS } from './cleaningDisplayHelpers';
+import { BuildingFilterBar } from './BuildingFilterBar';
+import type { KnownBuildingId } from '@/lib/cleanings/buildingLabels';
 
 interface CleaningsToolbarProps {
   searchQuery: string;
@@ -13,6 +15,9 @@ interface CleaningsToolbarProps {
   onCustomDateChange: (date: string) => void;
   statusFilter: string;
   onStatusFilterChange: (sf: string) => void;
+  buildingFilter?: 'all' | KnownBuildingId;
+  onBuildingFilterChange?: (bf: 'all' | KnownBuildingId) => void;
+  buildingCounts?: Record<KnownBuildingId, number>;
   viewMode: 'table' | 'grid';
   onViewModeChange: (vm: 'table' | 'grid') => void;
   totalFiltered: number;
@@ -35,6 +40,9 @@ export function CleaningsToolbar({
   onCustomDateChange,
   statusFilter,
   onStatusFilterChange,
+  buildingFilter = 'all',
+  onBuildingFilterChange,
+  buildingCounts,
   viewMode,
   onViewModeChange,
   totalFiltered,
@@ -42,7 +50,8 @@ export function CleaningsToolbar({
   hasActiveFilters,
 }: CleaningsToolbarProps) {
   return (
-    <div className="bg-white border border-border rounded-xl p-3 flex flex-col xl:flex-row xl:items-center gap-2.5">
+    <div className="bg-white border border-border rounded-xl p-3 space-y-2.5">
+      <div className="flex flex-col xl:flex-row xl:items-center gap-2.5">
       <div className="relative flex-1 min-w-0">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-light pointer-events-none" />
         <input
@@ -135,6 +144,15 @@ export function CleaningsToolbar({
           </button>
         )}
       </div>
+      </div>
+
+      {onBuildingFilterChange && buildingCounts && (
+        <BuildingFilterBar
+          buildingFilter={buildingFilter}
+          onBuildingFilterChange={onBuildingFilterChange}
+          buildingCounts={buildingCounts}
+        />
+      )}
     </div>
   );
 }

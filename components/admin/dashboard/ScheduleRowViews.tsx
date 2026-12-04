@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Printer } from 'lucide-react';
 import { CleaningRecord, CLEANING_STATUS_CONFIG } from '@/lib/types/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 
 const CATEGORY_LABEL: Record<CleaningRecord['category'], string> = {
   airbnb: 'Airbnb',
@@ -14,7 +15,10 @@ function formatScheduleDate(dateStr: string, todayStr: string): string {
 }
 
 function getRowMeta(cleaning: CleaningRecord, todayStr: string) {
+  const building = getKnownBuilding(cleaning.property_name, cleaning.address);
   return {
+    building,
+    displayName: building ? building.label : cleaning.property_name || cleaning.client_name,
     statusCfg: CLEANING_STATUS_CONFIG[cleaning.status],
     categoryLabel: CATEGORY_LABEL[cleaning.category],
     dateLabel: formatScheduleDate(cleaning.scheduled_date, todayStr),
@@ -37,8 +41,15 @@ export function ScheduleMobileCard({
     <div className="p-4 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link href={meta.listHref} className="text-sm font-semibold text-navy truncate block">
-            {cleaning.property_name || cleaning.client_name}
+          <Link
+            href={meta.listHref}
+            title={cleaning.property_name || undefined}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy max-w-full"
+          >
+            {meta.building && (
+              <span className={`w-2 h-2 rounded-full shrink-0 ${meta.building.dotClass}`} aria-hidden="true" />
+            )}
+            <span className="truncate">{meta.displayName}</span>
           </Link>
           <p className="text-xs text-muted truncate">
             {cleaning.client_name} · {meta.categoryLabel}
@@ -82,9 +93,13 @@ export function ScheduleDesktopRow({
       <td className="py-3 px-4 max-w-[220px]">
         <Link
           href={meta.listHref}
-          className="font-semibold text-navy hover:text-teal-dark transition-colors block truncate"
+          title={cleaning.property_name || undefined}
+          className="inline-flex items-center gap-1.5 font-semibold text-navy hover:text-teal-dark transition-colors max-w-full"
         >
-          {cleaning.property_name || cleaning.client_name}
+          {meta.building && (
+            <span className={`w-2 h-2 rounded-full shrink-0 ${meta.building.dotClass}`} aria-hidden="true" />
+          )}
+          <span className="truncate">{meta.displayName}</span>
         </Link>
         <span className="text-xs text-muted block truncate">{cleaning.client_name}</span>
       </td>

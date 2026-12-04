@@ -2,6 +2,7 @@
 
 import type { ParsedSabeeCleaningTask } from '@/lib/sabeeapp/parseBookingsCsv';
 import type { CleaningPriority } from '@/lib/types/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 
 interface SabeeAppPreviewListProps {
   tasks: ParsedSabeeCleaningTask[];
@@ -96,6 +97,7 @@ export function SabeeAppPreviewList({
             const checked = selectedIds.has(task.reservationId);
             const alreadyExists = existingReservationIds.has(task.reservationId);
             const priorityMeta = PRIORITY_TEXT[task.priority];
+            const building = getKnownBuilding(task.roomName);
 
             return (
               <label
@@ -114,8 +116,17 @@ export function SabeeAppPreviewList({
                       <span className="text-xs font-bold text-navy tabular-nums">
                         {formatGreekDate(task.departureDate)}
                       </span>
-                      <span className="text-xs font-semibold text-navy break-words">
-                        {task.roomName}
+                      {building && (
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${building.dotClass}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        title={task.roomName}
+                        className="text-xs font-semibold text-navy break-words"
+                      >
+                        {building ? building.label : task.roomName}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[11px] font-semibold shrink-0">

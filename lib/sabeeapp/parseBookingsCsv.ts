@@ -212,6 +212,9 @@ const OTA_BOILERPLATE_PATTERNS = [
   'payment collected by:',
   'discount applied:',
   'smoking people:',
+  'περιγραφή συναλλαγής',
+  'τρόπος πληρωμής',
+  'woocommerce',
 ];
 
 const AUTHOR_TIMESTAMP_LINE =
@@ -500,9 +503,6 @@ export function parseSabeeAppBookingsCsv(csvText: string, fileName?: string): Sa
 
       if (nextBooking?.notes) {
         noteParts.push(`Οδηγία επόμενης άφιξης: ${nextBooking.notes}`);
-      }
-      if (b.notes) {
-        noteParts.push(`Σημείωση κράτησης: ${b.notes}`);
       }
       noteParts.push(`[SabeeApp #${b.reservationId}]`);
 

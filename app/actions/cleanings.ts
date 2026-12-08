@@ -890,13 +890,13 @@ function hasImportableChanges(existing: CleaningRecord, item: SabeeImportItem): 
     existing.priority !== item.priority ||
     norm(existing.linen_requirements) !== norm(item.linen_requirements) ||
     norm(existing.special_notes) !== norm(item.special_notes) ||
-    (existing.property_id ?? null) !== (item.property_id ?? null) ||
-    norm(existing.address) !== norm(item.address) ||
-    norm(existing.area) !== norm(item.area) ||
-    norm(existing.floor) !== norm(item.floor) ||
-    norm(existing.access_code) !== norm(item.access_code) ||
-    norm(existing.entry_instructions) !== norm(item.entry_instructions) ||
-    norm(existing.cleaning_instructions) !== norm(item.cleaning_instructions)
+    (!!item.property_id && (existing.property_id ?? null) !== item.property_id) ||
+    (!!norm(item.address) && norm(existing.address) !== norm(item.address)) ||
+    (!!norm(item.area) && norm(existing.area) !== norm(item.area)) ||
+    (!!norm(item.floor) && norm(existing.floor) !== norm(item.floor)) ||
+    (!!norm(item.access_code) && norm(existing.access_code) !== norm(item.access_code)) ||
+    (!!norm(item.entry_instructions) && norm(existing.entry_instructions) !== norm(item.entry_instructions)) ||
+    (!!norm(item.cleaning_instructions) && norm(existing.cleaning_instructions) !== norm(item.cleaning_instructions))
   );
 }
 
@@ -907,21 +907,22 @@ function buildImportPayload(
   clientPhone: string | null,
   item: SabeeImportItem,
   status: CleaningStatus,
-  now: string
+  now: string,
+  existing?: CleaningRecord
 ) {
   return {
     category,
-    client_id: clientId,
-    property_id: item.property_id || null,
+    client_id: clientId ?? existing?.client_id ?? null,
+    property_id: item.property_id || existing?.property_id || null,
     client_name: clientName,
-    client_phone: clientPhone,
+    client_phone: clientPhone ?? existing?.client_phone ?? null,
     property_name: item.property_name,
-    address: item.address,
-    area: item.area || null,
-    floor: item.floor || null,
-    access_code: item.access_code || null,
-    entry_instructions: item.entry_instructions || null,
-    cleaning_instructions: item.cleaning_instructions || null,
+    address: item.address || existing?.address || item.property_name,
+    area: item.area || existing?.area || null,
+    floor: item.floor || existing?.floor || null,
+    access_code: item.access_code || existing?.access_code || null,
+    entry_instructions: item.entry_instructions || existing?.entry_instructions || null,
+    cleaning_instructions: item.cleaning_instructions || existing?.cleaning_instructions || null,
     scheduled_date: item.scheduled_date,
     scheduled_time: item.scheduled_time || null,
     status,
@@ -986,7 +987,7 @@ export async function importSabeeAppCleanings(params: {
             continue;
           }
           const nextStatus: CleaningStatus = existing.status === 'cancelled' ? 'scheduled' : existing.status;
-          const payload = buildImportPayload(params.category, clientId, clientName, clientPhone, item, nextStatus, now);
+          const payload = buildImportPayload(params.category, clientId, clientName, clientPhone, item, nextStatus, now, existing);
           const { data: updatedRow, error: updErr } = await supabase
             .from('cleaning_records')
             .update(payload)
@@ -1045,18 +1046,19 @@ export async function importSabeeAppCleanings(params: {
       const nextStatus: CleaningStatus = existing.status === 'cancelled' ? 'scheduled' : existing.status;
       const idx = store.cleanings.findIndex((c) => c.id === existing.id);
       if (idx !== -1) {
+        const mergedPayload = buildImportPayload(params.category, clientId, clientName, clientPhone, item, nextStatus, now, existing);
         const merged: CleaningRecord = {
           ...store.cleanings[idx],
-          ...buildImportPayload(params.category, clientId, clientName, clientPhone, item, nextStatus, now),
-          client_phone: clientPhone ?? undefined,
-          area: item.area || undefined,
-          floor: item.floor || undefined,
-          access_code: item.access_code || undefined,
-          entry_instructions: item.entry_instructions || undefined,
-          cleaning_instructions: item.cleaning_instructions || undefined,
-          scheduled_time: item.scheduled_time || undefined,
-          linen_requirements: item.linen_requirements || undefined,
-          special_notes: item.special_notes || undefined,
+          ...mergedPayload,
+          client_phone: mergedPayload.client_phone ?? undefined,
+          area: mergedPayload.area ?? undefined,
+          floor: mergedPayload.floor ?? undefined,
+          access_code: mergedPayload.access_code ?? undefined,
+          entry_instructions: mergedPayload.entry_instructions ?? undefined,
+          cleaning_instructions: mergedPayload.cleaning_instructions ?? undefined,
+          scheduled_time: mergedPayload.scheduled_time ?? undefined,
+          linen_requirements: mergedPayload.linen_requirements ?? undefined,
+          special_notes: mergedPayload.special_notes ?? undefined,
         };
         store.cleanings[idx] = merged;
         updated.push(merged);

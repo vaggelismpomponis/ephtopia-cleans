@@ -14,6 +14,7 @@ import {
   type SabeeParseResult,
 } from '@/lib/sabeeapp/parseBookingsCsv';
 import { importSabeeAppCleanings } from '@/app/actions/cleanings';
+import { getKnownBuilding } from '@/lib/cleanings/buildingLabels';
 import type { RoomMappingValue } from './SabeeAppRoomMapper';
 
 function buildInitialMappings(
@@ -159,10 +160,18 @@ export function useSabeeImportModalState({
     const res = parseSabeeAppBookingsCsv(text, file.name);
     setParsed(res);
     if (res.ok) {
-      if (!clientId && !manualClientName.trim() && res.suggestedClientName) {
-        setManualClientName(res.suggestedClientName);
+      let resolvedClient = selectedClient;
+      if (!clientId && res.suggestedClientName) {
+        const normSuggested = res.suggestedClientName.trim().toLowerCase();
+        const matchedClient = clients.find((c) => c.name.trim().toLowerCase() === normSuggested);
+        if (matchedClient) {
+          setClientId(matchedClient.id);
+          resolvedClient = matchedClient;
+        } else if (!manualClientName.trim()) {
+          setManualClientName(res.suggestedClientName);
+        }
       }
-      setMappings(buildInitialMappings(res.rooms, selectedClient));
+      setMappings(buildInitialMappings(res.rooms, resolvedClient));
       const initialSelected = new Set(
         res.tasks
           .filter((t) => {
@@ -206,17 +215,24 @@ export function useSabeeImportModalState({
     const items: SabeeImportItem[] = chosen.map((task) => {
       const mapping = mappings[task.roomName];
       const prop = selectedClient?.properties?.find((p) => p.id === mapping?.propertyId);
+      const building = getKnownBuilding(prop?.name ?? task.roomName, prop?.address);
+      const manualAddr = mapping?.manualAddress?.trim();
       return {
         reservation_id: task.reservationId,
         reservation_code: task.reservationCode,
         room_name: task.roomName,
         property_id: prop?.id ?? null,
         property_name: prop?.name ?? task.roomName,
-        address: prop?.address || mapping?.manualAddress?.trim() || task.roomName,
-        area: prop?.area,
-        floor: prop?.floor,
-        access_code: prop?.access_code,
-        entry_instructions: prop?.entry_instructions,
+        address:
+          prop?.address ||
+          (manualAddr && manualAddr !== task.roomName ? manualAddr : '') ||
+          building?.defaultAddress ||
+          manualAddr ||
+          task.roomName,
+        area: prop?.area || building?.defaultArea,
+        floor: prop?.floor || building?.defaultFloor,
+        access_code: prop?.access_code || building?.defaultAccessCode,
+        entry_instructions: prop?.entry_instructions || building?.defaultEntryInstructions,
         cleaning_instructions: prop?.cleaning_instructions,
         scheduled_date: task.departureDate,
         scheduled_time: task.scheduledTime,

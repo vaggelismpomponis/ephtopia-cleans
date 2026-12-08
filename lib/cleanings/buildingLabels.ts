@@ -9,6 +9,11 @@ export interface KnownBuildingInfo {
   textClass: string;
   bgClass: string;
   borderClass: string;
+  defaultAddress: string;
+  defaultArea: string;
+  defaultFloor?: string;
+  defaultAccessCode: string;
+  defaultEntryInstructions: string;
 }
 
 export const KNOWN_BUILDINGS: readonly KnownBuildingInfo[] = [
@@ -21,6 +26,12 @@ export const KNOWN_BUILDINGS: readonly KnownBuildingInfo[] = [
     textClass: 'text-sky-700',
     bgClass: 'bg-sky-50',
     borderClass: 'border-sky-200',
+    defaultAddress: 'Μοναστηράκι — Sleepbox (μικρούλη)',
+    defaultArea: 'Μοναστηράκι, Αθήνα',
+    defaultFloor: '2ος όροφος',
+    defaultAccessCode: 'Είσοδος: 002024# | Διαμ.: 009338#',
+    defaultEntryInstructions:
+      'Γκαραζόπορτα κεντρική & μεσόπορτα: 002024#. Διαμέρισμα Sleepbox: 009338#. 2ος όροφος με εξωτερική τουαλέτα στον κάτω όροφο (ακολουθούν την πράσινη γραμμή).',
   },
   {
     id: 'factory',
@@ -31,6 +42,11 @@ export const KNOWN_BUILDINGS: readonly KnownBuildingInfo[] = [
     textClass: 'text-amber-800',
     bgClass: 'bg-amber-50',
     borderClass: 'border-amber-200',
+    defaultAddress: 'Μοναστηράκι — Factory (μεσαίο)',
+    defaultArea: 'Μοναστηράκι, Αθήνα',
+    defaultAccessCode: 'Είσοδος: 002024# | Διαμ.: 009228#',
+    defaultEntryInstructions:
+      'Γκαραζόπορτα κεντρική & μεσόπορτα: 002024#. Μεσαίο διαμέρισμα Factory: 009228#.',
   },
   {
     id: 'walls',
@@ -41,6 +57,11 @@ export const KNOWN_BUILDINGS: readonly KnownBuildingInfo[] = [
     textClass: 'text-emerald-800',
     bgClass: 'bg-emerald-50',
     borderClass: 'border-emerald-200',
+    defaultAddress: 'Μοναστηράκι — Walls (μεγάλο)',
+    defaultArea: 'Μοναστηράκι, Αθήνα',
+    defaultAccessCode: 'Είσοδος: 002024# | Διαμ.: 009118#',
+    defaultEntryInstructions:
+      'Γκαραζόπορτα κεντρική & μεσόπορτα: 002024#. Μεγάλο διαμέρισμα Walls: 009118#.',
   },
 ] as const;
 

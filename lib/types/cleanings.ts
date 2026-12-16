@@ -59,6 +59,7 @@ export interface CleaningRecord {
   linen_requirements?: string;
   special_notes?: string;
   price?: number | null;
+  reminder_sent_at?: string | null;
   created_at?: string;
   updated_at?: string;
   created_by?: string | null;

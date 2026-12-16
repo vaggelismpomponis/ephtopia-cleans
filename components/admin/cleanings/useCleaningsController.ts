@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useSyncExternalStore } from 'react';
+import { useState, useMemo, useSyncExternalStore, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CleaningCategory, CleaningRecord, CleaningStatus, SabeeImportResult } from '@/lib/types/cleanings';
 import { getKnownBuilding, type KnownBuildingId } from '@/lib/cleanings/buildingLabels';
@@ -10,11 +10,18 @@ import {
   getCleaningsViewModeSnapshot,
   getCleaningsViewModeServerSnapshot,
   persistCleaningsViewMode,
+  subscribeCleaningsFilters,
+  getCleaningsFiltersRawSnapshot,
+  getCleaningsFiltersServerSnapshot,
+  parseCleaningsFilters,
+  patchCleaningsFilters,
+  resetCleaningsFilters,
 } from './cleaningsViewStorage';
 
 export function useCleaningsController(
   initialCleanings: CleaningRecord[],
-  openImportOnMount = false
+  openImportOnMount = false,
+  category: CleaningCategory = 'airbnb'
 ) {
   const router = useRouter();
   const [cleanings, setCleanings] = useState<CleaningRecord[]>(initialCleanings);
@@ -30,11 +37,45 @@ export function useCleaningsController(
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrowStr = tomorrowDate.toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });
 
-  const [dateFilter, setDateFilter] = useState('all');
-  const [customDate, setCustomDate] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [buildingFilter, setBuildingFilter] = useState<'all' | KnownBuildingId>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const subscribeFilters = useCallback(
+    (cb: () => void) => subscribeCleaningsFilters(category)(cb),
+    [category]
+  );
+  const getFiltersSnapshot = useCallback(
+    () => getCleaningsFiltersRawSnapshot(category),
+    [category]
+  );
+  const rawFilters = useSyncExternalStore(
+    subscribeFilters,
+    getFiltersSnapshot,
+    getCleaningsFiltersServerSnapshot
+  );
+  const { dateFilter, customDate, statusFilter, buildingFilter, searchQuery } = useMemo(
+    () => parseCleaningsFilters(rawFilters),
+    [rawFilters]
+  );
+
+  const setDateFilter = useCallback(
+    (next: string) => patchCleaningsFilters(category, { dateFilter: next }),
+    [category]
+  );
+  const setCustomDate = useCallback(
+    (next: string) => patchCleaningsFilters(category, { customDate: next }),
+    [category]
+  );
+  const setStatusFilter = useCallback(
+    (next: string) => patchCleaningsFilters(category, { statusFilter: next }),
+    [category]
+  );
+  const setBuildingFilter = useCallback(
+    (next: 'all' | KnownBuildingId) => patchCleaningsFilters(category, { buildingFilter: next }),
+    [category]
+  );
+  const setSearchQuery = useCallback(
+    (next: string) => patchCleaningsFilters(category, { searchQuery: next }),
+    [category]
+  );
+
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
 
   const [isCleaningModalOpen, setIsCleaningModalOpen] = useState(false);
@@ -130,11 +171,7 @@ export function useCleaningsController(
   };
 
   const resetFilters = () => {
-    setDateFilter('all');
-    setCustomDate('');
-    setStatusFilter('all');
-    setBuildingFilter('all');
-    setSearchQuery('');
+    resetCleaningsFilters(category);
   };
 
   return {

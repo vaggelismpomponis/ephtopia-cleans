@@ -25,7 +25,7 @@ export function CleaningsView({
   clients,
   openImportOnMount = false,
 }: CleaningsViewProps) {
-  const ctrl = useCleaningsController(initialCleanings, openImportOnMount);
+  const ctrl = useCleaningsController(initialCleanings, openImportOnMount, category);
   const [isPageDragActive, setIsPageDragActive] = useState(false);
   const dragDepthRef = useRef(0);
 

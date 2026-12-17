@@ -1,7 +1,7 @@
 import 'server-only';
 import nodemailer from 'nodemailer';
 
-export const DEFAULT_REMINDER_RECIPIENT = 'ebomponis@gmail.com';
+export const DEFAULT_REMINDER_RECIPIENT = 'ebomponis@gmail.com, info@ephtopia.eu';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

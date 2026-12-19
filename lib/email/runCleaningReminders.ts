@@ -1,7 +1,14 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import type { CleaningRecord } from '@/lib/types/cleanings';
 import {
+  formatPropertyTitle,
+  type CleaningCategory,
+  type CleaningPriority,
+  type CleaningRecord,
+} from '@/lib/types/cleanings';
+import {
+  REMINDER_WINDOW_START_MINUTES,
+  VERCEL_CRON_WINDOW_START_MINUTES,
   getAthensClock,
   getTomorrowAthensDate,
   isValidIsoDate,
@@ -33,10 +40,22 @@ const CLEANING_REMINDER_COLUMNS = [
   'reminder_sent_at',
 ].join(', ');
 
+export interface CleaningReminderSummary {
+  id: string;
+  category: CleaningCategory;
+  propertyTitle: string;
+  address: string;
+  scheduledTime: string | null;
+  cleanerName: string | null;
+  priority: CleaningPriority;
+  reminderSentAt: string | null;
+}
+
 export interface RunCleaningRemindersOptions {
   targetDate?: string;
   force?: boolean;
   dryRun?: boolean;
+  source?: 'vercel-cron';
   now?: Date;
 }
 
@@ -54,10 +73,28 @@ export interface RunCleaningRemindersResult {
   athensTime: string;
   sent: boolean;
   count: number;
+  alreadySentCount: number;
   cleaningIds: string[];
+  cleanings: CleaningReminderSummary[];
   recipient?: string;
   subject?: string;
   messageId?: string;
+}
+
+function toReminderSummary(
+  record: CleaningRecord,
+  overrideSentAt?: string
+): CleaningReminderSummary {
+  return {
+    id: record.id,
+    category: record.category,
+    propertyTitle: formatPropertyTitle(record.property_name, record.address),
+    address: record.address,
+    scheduledTime: record.scheduled_time?.trim() || null,
+    cleanerName: record.cleaner_name?.trim() || null,
+    priority: record.priority,
+    reminderSentAt: overrideSentAt ?? record.reminder_sent_at ?? null,
+  };
 }
 
 function assertSupabaseEnv(): void {
@@ -86,7 +123,12 @@ export async function runCleaningReminders(
     throw new Error(`Invalid targetDate "${targetDate}". Expected YYYY-MM-DD.`);
   }
 
-  if (!options.force && !options.dryRun && !isWithinAthensReminderWindow(now)) {
+  const minWindowMinutes =
+    options.source === 'vercel-cron'
+      ? VERCEL_CRON_WINDOW_START_MINUTES
+      : REMINDER_WINDOW_START_MINUTES;
+
+  if (!options.force && !options.dryRun && !isWithinAthensReminderWindow(now, minWindowMinutes)) {
     return {
       ok: true,
       status: 'skipped_outside_window',
@@ -95,22 +137,18 @@ export async function runCleaningReminders(
       athensTime: clock.timeStr,
       sent: false,
       count: 0,
+      alreadySentCount: 0,
       cleaningIds: [],
+      cleanings: [],
     };
   }
 
   const supabase = createAdminClient();
-  let query = supabase
+  const { data, error } = await supabase
     .from('cleaning_records')
     .select(CLEANING_REMINDER_COLUMNS)
     .eq('scheduled_date', targetDate)
     .in('status', ['scheduled', 'in_progress']);
-
-  if (!options.force) {
-    query = query.is('reminder_sent_at', null);
-  }
-
-  const { data, error } = await query;
 
   if (error) {
     if (error.code === '42703' || error.message.includes('reminder_sent_at')) {
@@ -121,8 +159,10 @@ export async function runCleaningReminders(
     throw new Error(`Supabase query failed: ${error.message}`);
   }
 
-  const records = (data ?? []) as unknown as CleaningRecord[];
-  const sorted = sortCleaningsForDigest(records);
+  const allActive = sortCleaningsForDigest((data ?? []) as unknown as CleaningRecord[]);
+  const alreadySent = allActive.filter((record) => Boolean(record.reminder_sent_at));
+  const pending = allActive.filter((record) => !record.reminder_sent_at);
+  const sorted = options.force ? allActive : pending;
   const cleaningIds = sorted.map((record) => record.id);
 
   if (sorted.length === 0) {
@@ -134,7 +174,9 @@ export async function runCleaningReminders(
       athensTime: clock.timeStr,
       sent: false,
       count: 0,
+      alreadySentCount: alreadySent.length,
       cleaningIds: [],
+      cleanings: allActive.map((record) => toReminderSummary(record)),
     };
   }
 
@@ -151,7 +193,9 @@ export async function runCleaningReminders(
       athensTime: clock.timeStr,
       sent: false,
       count: sorted.length,
+      alreadySentCount: alreadySent.length,
       cleaningIds,
+      cleanings: sorted.map((record) => toReminderSummary(record)),
       recipient,
       subject: digest.subject,
     };
@@ -188,7 +232,9 @@ export async function runCleaningReminders(
     athensTime: clock.timeStr,
     sent: true,
     count: sorted.length,
+    alreadySentCount: alreadySent.length,
     cleaningIds,
+    cleanings: sorted.map((record) => toReminderSummary(record, sentAt)),
     recipient: mailResult.to,
     subject: digest.subject,
     messageId: mailResult.messageId,

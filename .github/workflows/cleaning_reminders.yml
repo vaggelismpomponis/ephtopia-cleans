@@ -1,11 +1,9 @@
 name: "Daily Cleaning Reminders"
 
 on:
-  schedule:
-    # 19:30 UTC = 22:30 EEST (summer UTC+3), 20:30 UTC = 22:30 EET (winter UTC+2).
-    # The API route verifies >= 22:25 Europe/Athens time and reminder_sent_at IS NULL,
-    # ensuring one daily digest year-round across DST with an automatic summer retry slot.
-    - cron: "30 19,20 * * *"
+  # Scheduled delivery moved to the Ephtopia Cleans Bookings Orca bot (22:30 Europe/Athens)
+  # plus Vercel Cron (vercel.json, 0 20 * * * UTC) because GitHub Actions free-tier schedules
+  # drifted ~2.5 hours late past midnight Athens time. Keep manual dispatch only.
   workflow_dispatch:
     inputs:
       date:

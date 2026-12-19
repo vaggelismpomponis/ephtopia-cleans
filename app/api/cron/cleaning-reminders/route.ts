@@ -54,6 +54,7 @@ async function handleRequest(request: NextRequest) {
   let targetDate = parseStringValue(searchParams.get('date'));
   let force = parseBooleanValue(searchParams.get('force')) ?? false;
   let dryRun = parseBooleanValue(searchParams.get('dryRun')) ?? false;
+  const source = searchParams.get('source') === 'vercel-cron' ? 'vercel-cron' : undefined;
 
   if (request.method === 'POST') {
     const rawBody = await request.text();
@@ -107,7 +108,7 @@ async function handleRequest(request: NextRequest) {
   }
 
   try {
-    const result = await runCleaningReminders({ targetDate, force, dryRun });
+    const result = await runCleaningReminders({ targetDate, force, dryRun, source });
     return NextResponse.json(result, { status: 200 });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal server error';

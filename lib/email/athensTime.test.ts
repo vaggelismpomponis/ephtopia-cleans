@@ -76,3 +76,32 @@ test('isValidIsoDate and date arithmetic/formatting reject impossible calendar d
   assert.match(mod.formatGreekFullDate('2026-12-18'), /18/);
   assert.match(mod.formatGreekShortDate('2026-12-18'), /18\/12$/);
 });
+
+test('isWithinAthensReminderWindow supports VERCEL_CRON_WINDOW_START_MINUTES (22:00 Athens)', () => {
+  // 2026-12-17 19:55 UTC => 21:55 EET (before 22:00 window)
+  assert.equal(
+    mod.isWithinAthensReminderWindow(
+      new Date('2026-12-17T19:55:00Z'),
+      mod.VERCEL_CRON_WINDOW_START_MINUTES
+    ),
+    false
+  );
+
+  // 2026-12-17 20:05 UTC => 22:05 EET (inside Vercel Cron window)
+  assert.equal(
+    mod.isWithinAthensReminderWindow(
+      new Date('2026-12-17T20:05:00Z'),
+      mod.VERCEL_CRON_WINDOW_START_MINUTES
+    ),
+    true
+  );
+
+  // 2026-12-17 22:05 UTC => 2026-12-18 00:05 EET (midnight rollover excluded)
+  assert.equal(
+    mod.isWithinAthensReminderWindow(
+      new Date('2026-12-17T22:05:00Z'),
+      mod.VERCEL_CRON_WINDOW_START_MINUTES
+    ),
+    false
+  );
+});

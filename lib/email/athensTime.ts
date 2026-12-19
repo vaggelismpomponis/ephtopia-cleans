@@ -7,6 +7,13 @@ export const ATHENS_TIMEZONE = 'Europe/Athens';
  */
 export const REMINDER_WINDOW_START_MINUTES = 22 * 60 + 25;
 
+/**
+ * Start of the Vercel Cron window (22:00 local Athens time).
+ * Vercel Hobby runs `0 20 * * *` within 20:00–20:59 UTC (22:00–22:59 EET winter,
+ * 23:00–23:59 EEST summer) — always the same evening before midnight.
+ */
+export const VERCEL_CRON_WINDOW_START_MINUTES = 22 * 60;
+
 export interface AthensClock {
   year: number;
   month: number;
@@ -118,12 +125,15 @@ export function getTomorrowAthensDate(now: Date = new Date()): string {
 
 /**
  * Checks whether the current Europe/Athens wall-clock time is within the evening
- * reminder send window (22:25–23:59).
+ * reminder send window (default 22:25–23:59, or custom start–23:59).
  */
-export function isWithinAthensReminderWindow(now: Date = new Date()): boolean {
+export function isWithinAthensReminderWindow(
+  now: Date = new Date(),
+  minMinutesSinceMidnight: number = REMINDER_WINDOW_START_MINUTES
+): boolean {
   const clock = getAthensClock(now);
   const minutesSinceMidnight = clock.hour * 60 + clock.minute;
-  return minutesSinceMidnight >= REMINDER_WINDOW_START_MINUTES;
+  return minutesSinceMidnight >= minMinutesSinceMidnight;
 }
 
 /** Formats a YYYY-MM-DD date in full Greek long form (e.g. "Παρασκευή, 18 Δεκεμβρίου 2026"). */
